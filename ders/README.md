@@ -1,105 +1,135 @@
 # Ders sunumu — IoT Botnet Tespitinde Makine Öğrenmesi Modellerinin Veri Setleri Arası Genellenebilirliği
 
-Şükrü Biçer · 17 Aralık 2026
+Şükrü Biçer · Yapay Zekâ dersi · 17 Aralık 2026
 
-Bu klasör, OmniGuard eAI projesinin ders için sadeleştirilmiş halidir.
+Bu klasör, Yapay Zekâ dersi bireysel proje ödevinin demo ve sunum dosyalarıdır.
 Docker, Linux, root yetkisi veya veri seti gerektirmez; Windows'ta Python 3.12+ ile çalışır.
 
 ```powershell
 python ders\demo.py
 ```
 
-Demo iki bölümden oluşur:
-1. **Canlı karar döngüsü:** projenin gerçek özellik çıkarıcısı (`core/features.py`) ve
-   karar politikası (`gateway/policy.py`) ile bir akıllı kameranın normal trafikten
-   Mirai benzeri taramaya geçişi. Model skoru ve güvenlik duvarı bu demoda sentetiktir.
-2. **Genellenebilirlik sonuçları:** projede ölçülmüş gerçek sonuçların özeti
-   (kaynak: `docs/METHODOLOGY.md`, `docs/KAN71_HOLDOUT_SCORE.md`,
-   `docs/CICIOT_BENIGN_GENERALIZATION.md`, `docs/KAN23_CICIOT_TRANSFER.md`,
-   `docs/KAN66_PI_BENIGN.md`).
+- `demo.py` — canlı karar döngüsü (gerçek özellik çıkarıcı + karar politikası; skor ve
+  güvenlik duvarı sentetik) ve ardından projede ölçülmüş genellenebilirlik sonuçları.
+- `LITERATUR.md` — doğrulanmış kaynaklarla literatür taraması.
+- Bütün sayıların kaynağı: `docs/KAN19_POLICY.md`, `docs/KAN18_BASELINE.md`,
+  `docs/METHODOLOGY.md`, `docs/KAN71_HOLDOUT_SCORE.md`,
+  `docs/CICIOT_BENIGN_GENERALIZATION.md`, `docs/KAN23_CICIOT_TRANSFER.md`,
+  `docs/KAN66_PI_BENIGN.md`, `docs/KAN67_CANDIDATE_MODEL.md`, `data/DATASET_AUDIT.md`.
 
 ---
 
-## Sunum akışı (11 slayt, ~12 dk)
+## Sunum akışı (hocanın 8 başlığına göre, ~15 dk)
 
 ### 1. Başlık
 IoT Botnet Tespitinde Makine Öğrenmesi Modellerinin Veri Setleri Arası Genellenebilirliği
-- Şükrü Biçer
-- Uygulama: OmniGuard eAI — yerel IoT botnet tespiti ve geri alınabilir karantina
+- Şükrü Biçer — Yapay Zekâ dersi proje sunumu
+- Bireysel proje
 
-### 2. Problem
-- IoT cihazları botnetlerin (Mirai, Okiru, Torii) birincil hedefi
-- Literatürde %99'a yakın doğruluk raporları yaygın
-- Bu skorlar genelde aynı veri setinin içinden, rastgele bölünmüş verilerle ölçülüyor
-- Soru: Bir veri setinde eğitilen model başka cihazlarda, başka ağlarda çalışır mı?
+### 2. Araştırma sorusu ve amaç
+- IoT cihazları Mirai, Okiru, Torii gibi botnetlerin birincil hedefi
+- Literatürde tek veri seti içinde %99'a yakın doğruluklar raporlanıyor
+- **Araştırma sorusu:** Bir IoT veri setinde eğitilen ML modeli, hiç görmediği cihaz,
+  yakalama ve veri setlerinde aynı başarıyı koruyabilir mi?
+- Amaç: modeli eğitimdeki veri setinin dışında (IoT-23 → görülmemiş IoT-23 → CICIoT2023
+  → gerçek Raspberry Pi trafiği) dürüstçe ölçmek
 
-Not: Gerçek dünyada model hiç görmediği cihazlarla karşılaşır. Bu sunumda tek bir sayıyı değil, modelin veri kaynağı değiştiğinde ne olduğunu ölçüyorum.
+### 3. Literatür taraması (bkz. LITERATUR.md)
+- Veri seti çalışmaları: IoT-23, CICIoT2023, N-BaIoT, Bot-IoT, TON_IoT
+- Tek veri seti içinde RF/XGBoost/DL ile %95–99+ doğruluk raporları
+- Veri setleri arası değerlendirmelerde belirgin düşüş ve özellik/etiket uyumsuzluğu
+- ML güvenlik çalışmalarında sızıntı ve rastgele bölme hataları
 
-### 3. Sistem: OmniGuard eAI
-- Trafik → 5 sn pencerede 14 özellik → Random Forest → karar politikası → karantina
-- Tamamen yerel, buluta veri gitmiyor
-- N=2: iki ardışık anormal pencere olmadan karantina yok
-- nftables ile 300 sn süreli, kendiliğinden kalkan karantina
+### 4. Kullanılan algoritmalar ve neden
+- **Random Forest (ana model):** tablo verisinde güçlü, ölçek gerektirmez, hızlı çıkarım
+  (x86'da ~40 ms), Raspberry Pi'de çalışabilir, özellik önemleri yorumlanabilir
+- **ExtraTrees (aday):** daha rastgele bölmeler → daha az aşırı öğrenme, daha iyi genelleme beklentisi
+- **Isolation Forest (karşılaştırma):** etiketsiz anomali tespiti
+- **Kural tabanlı temel model:** tek özellik + eşik (paket sayısı); RF bundan iyi olmalı
 
-### 4. Özellikler (paket içeriğine bakmadan)
-- Paket sayısı, bayt toplamı/ortalaması/sapması
-- Benzersiz hedef IP ve port sayısı, en sık hedefin payı
-- TCP / UDP / ICMP oranları
-- Sadece-SYN ve RST oranları (tarama davranışı)
+### 5. Veri seti
+- **IoT-23** (Stratosphere Lab, CTU): 6 ham PCAP yakalaması — 3 benign honeypot (4-1, 5-1, 7-1),
+  3 kötücül (3-1, 8-1, 34-1); etiketler Zeek bağlantı kayıtlarından
+- 5 saniyelik cihaz pencereleri: **41.334 kötücül + 15.590 benign = 56.924 pencere**
+  (%72.6 / %27.4 — sınıf dengesiz → `class_weight="balanced"`)
+- 14 davranış özelliği: paket sayısı, bayt toplamı/ortalama/standart sapma, benzersiz hedef IP/port,
+  en sık hedefin payı, TCP/UDP/ICMP oranı, sadece-SYN, RST, portsuz pay, aktif süre
+- **Dış kaynak CICIoT2023:** 116 GB ham PCAP, 59 cihaz, 322.393 benign pencere
+  (48 cihaz geliştirme / 11 cihaz tek seferlik test)
+- **Raspberry Pi 5:** 328 yeni, gerçek benign pencere
 
-Not: İçerik değil davranış: şifreli trafikte de çalışır, düşük donanımda hızlıdır.
+Not: Örnek yakalamalar — 3-1: 491.301 IP paketi, 36 saat; 34-1: 228.469 paket, 24 saat;
+5-1 (benign): 397.061 paket, 5.5 saat. Ham veriler 116 GB+ olduğu için repo dışında tutuluyor.
 
-### 5. Deney tasarımı
-- Eğitim: IoT-23 (Stratosphere Lab)
-- Bölme: rastgele satır değil, cihaz/yakalama bazında ayrık
-- Dış kaynak: CICIoT2023 — 116 GB ham PCAP, 59 cihaz, 322.393 benign pencere
-- Tek seferlik test: sonuç görüldükten sonra hiçbir ayar değiştirilmedi
-- Fiziksel test: Raspberry Pi 5 üzerinde gerçek, yeni benign trafik
+### 6. Model seçimi ve hiperparametreler
+- **Bölme:** rastgele satır değil, yakalama (cihaz) bazında ayrık train/validation/test
+  — aynı cihaz hem eğitimde hem testte olursa sonuç şişer
+- **Random Forest:** `n_estimators=200`, `max_depth=None`, `min_samples_leaf=1`,
+  `class_weight="balanced"`, `random_state=1`
+- **Eşik seçimi:** %1 pencere-FPR bütçesinde en yüksek recall → eşik **0.9799**
+  (varsayılan 0.5'te FPR %40 idi)
+- **ExtraTrees adayı:** `n_estimators=128`, `max_depth=12`, `min_samples_leaf=10`, `class_weight="balanced"`
+- **Ağaç sayısı taraması:** 10, 25, 50, 100, 200 ağaç; **karar politikası:** N=2 ardışık anomali, 300 sn karantina
 
-### 6. Sonuç 1 — Aynı veri setinde bile düşüş
-- Doğrulama: kötücül pencerelerin %94.5'i yakalandı
-- Test bölümü (seed 1): %41.2
-- Görülmemiş 3 IoT-23 yakalaması: Mirai %0, Okiru %0, Torii %1.53
-- Mirai eğitimde olmasına rağmen yeni Mirai yakalaması hiç tespit edilmedi
+### 7. Deneysel sonuçlar (1) — IoT-23 doğrulama
+RF, seed 1, eşik 0.9799, 10.741 doğrulama penceresi (TP 8.211, FN 475, FP 14, TN 2.041):
 
-Not: Model saldırı ailesini değil, eğitimdeki cihazın ve ağın özelliklerini öğrenmiş. Bu, cihaz/ortam karışıklığının (confound) en güçlü kanıtı.
+| Metrik | Değer |
+|---|---|
+| Accuracy | 0.9545 |
+| Precision | 0.9983 |
+| Recall | 0.9453 |
+| F1-Score | 0.9711 |
+| PR-AUC (Average Precision) | 0.9975 |
+| FPR | 0.0068 |
 
-### 7. Sonuç 2 — Başka veri setinde yanlış alarm
-- CICIoT2023 benign trafik, IoT-23 modeli (KAN-19)
-- Geliştirme (48 cihaz): %19.55 yanlış pozitif, 1.710 yanlış karantina
-- Tek seferlik holdout (11 cihaz): %21.97 yanlış pozitif, 532 yanlış karantina
-- Raspberry Pi 5 benign: 328 pencerenin %75'i alarm, 10 yanlış karantina, 2.980 sn engel
+Not: ROC-AUC dondurulmuş raporlarda kayıtlı değil; sınıflar dengesiz olduğu için PR-AUC raporlandı.
+ExtraTrees adayı: en kötü seed doğrulama recall %99.16, ortalama %99.60 (FPR bütçesi her seed'de sağlandı).
 
-### 8. Sonuç 3 — Daha genel model, yeni ödünleşim
-- Düzenlileştirilmiş ExtraTrees adayı
-- CICIoT benign yanlış pozitif: %19.55 → %0.957
-- Raspberry Pi: 328 pencerede 0 alarm, 0 karantina
-- Ama CICIoT Backdoor stres testi yakalama: %25.56 → %6.41
+### 8. Deneysel sonuçlar (2) — veri seti dışına çıkınca
+**Yakalama (recall) düşüşü — aynı RF:**
+- Seed 1 doğrulama: %94.5 → aynı modelin test bölümü: %41.2
+- Farklı bölmelerle (seed 2, 3) doğrulama: %27 ve %86 — sonuç bölmeye çok bağlı
+- Görülmemiş yakalamalar: Mirai 48-1 **%0**, Okiru 36-1 **%0**, Torii 20-1 **%1.53**
 
-Not: Yanlış alarmı düşüren model saldırıyı da daha az yakaladı. Genellenebilirlik tek bir metrikle çözülmüyor.
+**Benign trafikte yanlış alarm (FPR):**
+- IoT-23 doğrulama: %0.68
+- CICIoT2023 geliştirme (48 cihaz): **%19.55**, 1.710 yanlış karantina
+- CICIoT2023 test (11 cihaz): **%21.97**, 532 yanlış karantina
+- Raspberry Pi 5: **%75.00**, 10 yanlış karantina, 2.980 sn engelleme
 
-### 9. Canlı demo
+**RF vs ExtraTrees:**
+
+| | Random Forest | ExtraTrees |
+|---|---|---|
+| CICIoT benign FPR | %19.55 | %0.957 |
+| Pi yanlış karantina | 10 | 0 |
+| CICIoT Backdoor yakalama | %25.56 | %6.41 |
+
+Not: Tek veri setinde eğitim seed'ine göre FPR 0.0001 ile 0.80 arasında değişti —
+model saldırıyı değil, eğitimdeki benign cihazın alışkanlıklarını öğreniyor.
+
+### 9. Literatürle karşılaştırma (bkz. LITERATUR.md)
+- Literatür: tek veri seti içinde %99+ → bizim doğrulama sonucumuz da benzer (F1 0.97)
+- Ama veri seti/cihaz dışına çıkınca recall %0–1.5'e, FPR %20'ye çıktı
+- Bu, veri setleri arası değerlendirme yapan çalışmaların bulgularıyla uyumlu
+
+### 10. Canlı demo
 - `python ders\demo.py`
 - Normal trafik → tarama → SUSPICIOUS → QUARANTINED → süre dolunca serbest
-- Ardından ölçülmüş genellenebilirlik sonuçları ekranda
+- Ardından ölçülmüş genellenebilirlik sonuçları
 
-Not: Demoda gerçek özellik çıkarıcı ve politika kodu çalışıyor; skor ve güvenlik duvarı bu dizüstünde simüle.
-
-### 10. Çıkarımlar
-- Tek veri setindeki yüksek doğruluk, genellenebilirlik kanıtı değildir
-- Rastgele satır bölme sonuçları şişirir; cihaz bazlı bölme şart
-- Hacim ağırlıklı özellikler cihaza/ağa bağlı; eşik başka ortama taşınmıyor
-- Güvenli tasarım (N=2, süreli karantina) model hatalarının zararını sınırlar
-
-### 11. Gelecek çalışma ve sorular
-- Birden çok kaynaktan benign veriyle eğitim
-- Ölçekten bağımsız (oran tabanlı) özellikler
-- Yeni, hiç okunmamış bir holdout ile tekrar değerlendirme
-- Sorular?
+### 11. Genel değerlendirme ve sonuç
+- **Araştırma sorusunun yanıtı: Hayır.** Tek veri setinde yüksek başarı, başka veri setine taşınmadı
+- Sebep: hacim ağırlıklı özellikler cihaza/ağa bağlı; eşik başka ortama taşınmıyor
+- Güçlü yönler: cihaz bazlı bölme, tek seferlik test, hash ile sabitlenmiş sonuçlar, gerçek Pi testi
+- Sınırlılıklar: az sayıda benign cihaz (3), CICIoT etiketleri klasör düzeyinde, Pi testi 1 saat
+- Gelecek: çok kaynaklı benign veri, ölçekten bağımsız özellikler, yeni holdout
 
 ---
 
 ## Muhtemel sorular
-- **Neden %99 demiyorsun?** O sayı modelin seçildiği doğrulama verisinde ölçüldü; görülmemiş cihaz garantisi değil.
-- **Neden N=2?** Tek pencerelik benign sıçramalar yanlış karantinaya yol açıyordu; N=2 bunları kaldırdı.
-- **Pi performansı?** Pi'de yalnızca fonksiyonel test yapıldı; süre ölçümleri x86 Docker'da (çıkarım ~40 ms, bellek ~128 MB).
+- **Neden %99 demiyorsun?** O sayı modelin seçildiği doğrulama verisinde; görülmemiş cihaz garantisi değil.
+- **Neden RF?** Tablo verisinde güçlü, Pi'de hızlı, yorumlanabilir; derin öğrenme 14 özellikte gereksiz maliyet.
+- **Neden accuracy yerine recall/FPR?** Sınıflar dengesiz (%72.6 kötücül); accuracy yanıltır.
+- **Neden N=2?** Tek pencerelik benign sıçramalar yanlış karantinaya yol açıyordu.

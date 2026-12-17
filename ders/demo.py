@@ -1,4 +1,4 @@
-"""OmniGuard eAI - ders icin basit Windows demosu (Docker/Linux/root gerekmez).
+"""IoT botnet tespiti - ders icin basit Windows demosu (Docker/Linux/root gerekmez).
 
 Gercek proje kodunu kullanir:
   core.features.extract_features  -> 5 sn pencerede 14 ozellik
@@ -65,7 +65,7 @@ def renk(state):
 
 
 def main():
-    print(f"{B}{C}=== OmniGuard eAI - IoT botnet tespiti ve karantina demosu ==={X}")
+    print(f"{B}{C}=== IoT botnet tespiti ve karantina demosu ==={X}")
     print(f"Cihaz: {DEVICE} ({DEVICE_IP})   Politika: N=2 ardisik anomali, 300 sn karantina\n")
     policy = DevicePolicy(DEVICE, n=2, lease_seconds=300, max_lease=600)
     senaryo = ["normal", "normal", "botnet", "normal", "botnet", "botnet", "botnet", "normal"]
