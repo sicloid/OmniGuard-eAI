@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>IoT Botnet Tespiti — Canlı Demo</title>
+<style>
+  :root { --bg:#070b16; --panel:#0f172a; --line:#1e293b; --fg:#e2e8f0; --muted:#94a3b8;
+          --green:#4ade80; --yellow:#facc15; --red:#f87171; --blue:#38bdf8; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:radial-gradient(circle at 50% 30%, #0f1d3a 0, var(--bg) 70%);
+         color:var(--fg); font-family:"Segoe UI",system-ui,sans-serif; height:100vh; overflow:hidden; }
+  header { display:flex; align-items:center; justify-content:space-between; padding:16px 28px; }
+  h1 { font-size:22px; margin:0; letter-spacing:.5px; }
+  h1 span { color:var(--blue); }
+  .clock { font-variant-numeric:tabular-nums; color:var(--muted); font-size:15px; }
+  button { background:var(--blue); color:#04111f; border:0; padding:10px 20px; border-radius:8px;
+           font-weight:700; font-size:15px; cursor:pointer; }
+  main { display:grid; grid-template-columns: 1fr 380px; gap:16px; padding:0 28px 24px; height:calc(100vh - 70px); }
+  #stage { position:relative; background:rgba(15,23,42,.55); border:1px solid var(--line); border-radius:16px; overflow:hidden; }
+  canvas { position:absolute; inset:0; }
+  .node { position:absolute; transform:translate(-50%,-50%); text-align:center; transition:all .4s; }
+  .dev { width:190px; padding:8px 12px; border-radius:12px; background:var(--panel); border:2px solid var(--green);
+         display:grid; grid-template-columns:40px 1fr; column-gap:8px; align-items:center; text-align:left; }
+  .dev .ic { font-size:30px; grid-row:span 3; }
+  .dev .nm { font-weight:700; font-size:14px; }
+  .dev .ip { color:var(--muted); font-size:11px; }
+  .dev .bar { grid-column:1 / span 2; }
+  .badge { justify-self:start; display:inline-block; margin-top:3px; padding:3px 10px; border-radius:999px; font-size:12px; font-weight:800;
+           background:rgba(74,222,128,.15); color:var(--green); }
+  .bar { height:5px; background:var(--line); border-radius:3px; margin-top:6px; overflow:hidden; }
+  .bar i { display:block; height:100%; width:0; background:var(--green); transition:width .5s, background .5s; }
+  .dev.SUSPICIOUS { border-color:var(--yellow); box-shadow:0 0 24px rgba(250,204,21,.45); }
+  .dev.SUSPICIOUS .badge { background:rgba(250,204,21,.15); color:var(--yellow); }
+  .dev.QUARANTINED { border-color:var(--red); box-shadow:0 0 36px rgba(248,113,113,.7); animation:pulse 1s infinite; }
+  .dev.QUARANTINED .badge { background:rgba(248,113,113,.2); color:var(--red); }
+  @keyframes pulse { 50% { box-shadow:0 0 8px rgba(248,113,113,.3); } }
+  #gw { width:150px; height:150px; border-radius:50%; background:var(--panel); border:3px solid var(--blue);
+        display:flex; flex-direction:column; align-items:center; justify-content:center; box-shadow:0 0 40px rgba(56,189,248,.35); }
+  #gw .ic { font-size:40px; } #gw b { font-size:14px; } #gw small { color:var(--muted); font-size:11px; }
+  #gw.armed { border-color:var(--red); box-shadow:0 0 60px rgba(248,113,113,.7); }
+  #net { font-size:80px; opacity:.85; } #netlbl { color:var(--muted); font-size:14px; }
+  aside { display:flex; flex-direction:column; gap:16px; min-height:0; }
+  .card { background:rgba(15,23,42,.8); border:1px solid var(--line); border-radius:16px; padding:16px; }
+  .card h3 { margin:0 0 10px; font-size:13px; text-transform:uppercase; letter-spacing:1.5px; color:var(--muted); }
+  #feat { font-size:14px; line-height:1.9; }
+  #feat b { float:right; font-variant-numeric:tabular-nums; }
+  #log { flex:1; overflow-y:auto; overflow-x:hidden; font-size:13.5px; }
+  #log div { padding:8px 10px; border-left:3px solid var(--blue); background:rgba(30,41,59,.6); border-radius:6px;
+             margin-bottom:8px; animation:in .4s; }
+  @keyframes in { from { opacity:0; transform:translateX(20px); } }
+  .S { color:var(--yellow); font-weight:800; } .Q { color:var(--red); font-weight:800; } .N { color:var(--green); font-weight:800; }
+  #banner { position:absolute; left:50%; top:24px; transform:translate(-50%,-140%); padding:12px 28px; border-radius:12px;
+            font-weight:800; font-size:20px; transition:transform .5s; z-index:5; white-space:nowrap; }
+  #banner.show { transform:translate(-50%,0); }
+  #note { position:absolute; bottom:6px; left:50%; transform:translateX(-50%); text-align:center; width:90%; color:var(--muted); font-size:12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>IoT Botnet Tespiti <span>· Canlı Demo</span></h1>
+  <div class="clock" id="clock">t = 0 sn · 5 sn'lik pencere</div>
+  <button id="go">▶ Başlat</button>
+</header>
+<main>
+  <section id="stage">
+    <canvas id="cv"></canvas>
+    <div id="banner"></div>
+    <div class="node" id="gw"><div class="ic">🛡️</div><b>Ağ Geçidi</b><small>ML tespit + güvenlik duvarı</small></div>
+    <div class="node" style="left:88%;top:50%"><div id="net">🌐</div><div id="netlbl">İnternet</div></div>
+    <div id="note">Kararları projenin gerçek özellik çıkarıcısı ve N=2 politika kodu veriyor · model skoru ve güvenlik duvarı bu demoda simüle</div>
+  </section>
+  <aside>
+    <div class="card"><h3>Akıllı kamera · 14 özellikten bazıları</h3>
+      <div id="feat">Paket sayısı <b id="f1">–</b><br>Farklı hedef IP <b id="f2">–</b><br>Sadece-SYN oranı <b id="f3">–</b><br>Model skoru <b id="f4">–</b></div>
+    </div>
+    <div class="card" style="flex:1;display:flex;flex-direction:column;min-height:0"><h3>Olay günlüğü</h3><div id="log"></div></div>
+  </aside>
+</main>
+<script>
+const DATA = /*DATA*/null;
+const TR = { NORMAL:"NORMAL", SUSPICIOUS:"ŞÜPHELİ", QUARANTINED:"KARANTİNA" };
+const CL = { NORMAL:"N", SUSPICIOUS:"S", QUARANTINED:"Q" };
+const stage = document.getElementById("stage"), cv = document.getElementById("cv"), ctx = cv.getContext("2d");
+const pos = {}, els = {};
+const GW = { x:.52, y:.5 }, NET = { x:.88, y:.5 };
+DATA.devices.forEach((d, i) => {
+  const y = .13 + i * (.70 / (DATA.devices.length - 1));
+  pos[d.id] = { x:.15, y };
+  const el = document.createElement("div");
+  el.className = "node dev NORMAL"; el.style.left = "15%"; el.style.top = (y * 100) + "%";
+  el.innerHTML = `<div class="ic">${d.icon}</div><div class="nm">${d.name}</div><div class="ip">${d.ip}</div>
+    <div class="badge">NORMAL</div><div class="bar"><i></i></div>`;
+  stage.appendChild(el); els[d.id] = el;
+});
+const gw = document.getElementById("gw"); gw.style.left = "52%"; gw.style.top = "50%";
+function size() { cv.width = stage.clientWidth; cv.height = stage.clientHeight; }
+size(); addEventListener("resize", size);
+
+let parts = [], state = {}, running = false;
+DATA.devices.forEach(d => state[d.id] = { kind:"normal", st:"NORMAL" });
+function spawn() {
+  if (!running) return;
+  DATA.devices.forEach(d => {
+    const s = state[d.id], scan = s.kind === "scan";
+    const n = scan ? 7 : (Math.random() < .25 ? 1 : 0);
+    for (let k = 0; k < n; k++) parts.push({ dev:d.id, p:0, scan,
+      blocked: s.st === "QUARANTINED", ty: scan ? Math.random() : .5, sp: scan ? .012 + Math.random() * .01 : .008 });
+  });
+}
+function lerp(a, b, t) { return a + (b - a) * t; }
+function draw() {
+  const W = cv.width, H = cv.height;
+  ctx.clearRect(0, 0, W, H);
+  ctx.lineWidth = 2;
+  DATA.devices.forEach(d => {
+    ctx.strokeStyle = state[d.id].st === "QUARANTINED" ? "rgba(248,113,113,.35)" : "rgba(56,189,248,.18)";
+    ctx.beginPath(); ctx.moveTo(pos[d.id].x * W + 90, pos[d.id].y * H); ctx.lineTo(GW.x * W, GW.y * H); ctx.stroke();
+  });
+  ctx.strokeStyle = "rgba(56,189,248,.18)";
+  ctx.beginPath(); ctx.moveTo(GW.x * W, GW.y * H); ctx.lineTo(NET.x * W, NET.y * H); ctx.stroke();
+  parts = parts.filter(q => q.p < 2 && !(q.dead));
+  parts.forEach(q => {
+    q.p += q.sp;
+    let x, y;
+    const a = pos[q.dev];
+    if (q.p < 1) { x = lerp(a.x * W + 90, GW.x * W, q.p); y = lerp(a.y * H, GW.y * H, q.p); }
+    else {
+      if (q.blocked) { q.dead = true; burst(GW.x * W - 70, GW.y * H); return; }
+      const t = q.p - 1, ty = q.scan ? lerp(.05, .95, q.ty) : NET.y;
+      x = lerp(GW.x * W, NET.x * W, t); y = lerp(GW.y * H, ty * H, t);
+    }
+    ctx.fillStyle = q.scan ? "#f87171" : "#4ade80";
+    ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 12;
+    ctx.beginPath(); ctx.arc(x, y, q.scan ? 4 : 5, 0, 7); ctx.fill(); ctx.shadowBlur = 0;
+  });
+  sparks = sparks.filter(s => (s.l -= .04) > 0);
+  sparks.forEach(s => { s.x += s.vx; s.y += s.vy; ctx.fillStyle = `rgba(248,113,113,${s.l})`; ctx.fillRect(s.x, s.y, 3, 3); });
+  requestAnimationFrame(draw);
+}
+let sparks = [];
+function burst(x, y) { for (let i = 0; i < 6; i++) sparks.push({ x, y, vx:(Math.random() - .8) * 4, vy:(Math.random() - .5) * 4, l:1 }); }
+draw(); setInterval(spawn, 90);
+
+const banner = document.getElementById("banner");
+function flash(text, color) {
+  banner.textContent = text; banner.style.background = color; banner.style.color = "#04111f";
+  banner.classList.add("show"); setTimeout(() => banner.classList.remove("show"), 2600);
+}
+function log(html) { const d = document.createElement("div"); d.innerHTML = html; document.getElementById("log").prepend(d); }
+const nameOf = id => DATA.devices.find(d => d.id === id).name;
+const REASON = { "anomaly series started":"ilk anormal pencere — henüz karantina yok (N=2)",
+  "observed below threshold":"sonraki pencere normal — tek sıçrama yanlış alarm sayılmadı",
+  "consecutive eligible anomalies":"2 ardışık anormal pencere → dış trafik engellendi (300 sn)",
+  "lease expired; not a clean bill":"300 sn doldu → kural kendiliğinden kalktı, trafik açıldı" };
+
+function apply(step) {
+  document.getElementById("clock").textContent = step.expiry ? "⏩ 300 sn sonra" : `t = ${step.t} sn · 5 sn'lik pencere`;
+  for (const [id, v] of Object.entries(step.devices)) {
+    state[id].kind = v.kind; state[id].st = v.state;
+    const el = els[id]; el.className = "node dev " + v.state;
+    el.querySelector(".badge").textContent = TR[v.state];
+    const bar = el.querySelector(".bar i"); bar.style.width = (v.score * 100) + "%";
+    bar.style.background = v.score >= .5 ? "#f87171" : "#4ade80";
+  }
+  const k = step.devices.kamera;
+  if (k && !step.expiry) {
+    f1.textContent = k.pkts; f2.textContent = k.ips; f3.textContent = k.syn.toFixed(2);
+    f4.innerHTML = `<span class="${k.score >= .5 ? "Q" : "N"}">${k.score.toFixed(2)}</span>`;
+    if (k.kind === "scan") log(`📡 <b>Kamera</b>: ${k.pkts} paket, <b>${k.ips}</b> farklı IP'ye Telnet SYN → skor <span class="Q">${k.score.toFixed(2)}</span>`);
+  }
+  step.events.forEach(e => {
+    log(`<b>${nameOf(e.dev)}</b>: <span class="${CL[e.from]}">${TR[e.from]}</span> → <span class="${CL[e.to]}">${TR[e.to]}</span><br><small>${REASON[e.reason] || e.reason}</small>`);
+    if (e.to === "QUARANTINED") { gw.classList.add("armed"); flash("🔒 KARANTİNA: " + nameOf(e.dev) + " izole edildi", "#f87171"); }
+    if (e.to === "SUSPICIOUS") flash("⚠️ Şüpheli davranış: " + nameOf(e.dev), "#facc15");
+    if (e.to === "NORMAL" && e.from === "QUARANTINED") { gw.classList.remove("armed"); flash("✅ Süre doldu, trafik geri açıldı", "#4ade80"); }
+  });
+}
+document.getElementById("go").onclick = async function () {
+  this.disabled = true; this.textContent = "Çalışıyor…"; running = true;
+  log("▶ Simülasyon başladı: 4 cihaz, her 5 sn'lik pencerede 14 özellik çıkarılıyor");
+  for (let i = 0; i < DATA.steps.length; i++) {
+    if (DATA.steps[i].expiry) { await new Promise(r => setTimeout(r, 2500)); }
+    apply(DATA.steps[i]);
+    await new Promise(r => setTimeout(r, 2600));
+  }
+  this.textContent = "↻ Tekrar"; this.disabled = false;
+  this.onclick = () => location.reload();
+};
+</script>
+</body>
+</html>

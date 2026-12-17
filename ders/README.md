@@ -2,24 +2,47 @@
 
 Şükrü Biçer · Yapay Zekâ dersi · 17 Aralık 2026
 
-Bu klasör, Yapay Zekâ dersi bireysel proje ödevinin demo ve sunum dosyalarıdır.
-Docker, Linux, root yetkisi veya veri seti gerektirmez; Windows'ta Python 3.12+ ile çalışır.
+Windows'ta Python 3.12+ ile çalışır; Docker, Linux, root veya veri seti gerekmez.
+
+## Sunumda kullanılacaklar
+
+| Dosya | Ne işe yarar |
+|---|---|
+| `Sukru_Bicer_IoT_Botnet_Sunum.pptx` | 5 dakikalık, 7 slaytlık sunum (konuşmacı notları içinde, süreleriyle) |
+| `gorsel_demo.py` → `demo.html` | Gösterişli tarayıcı demosu (sunumun sonunda) |
+| `demo.py` | Aynı senaryonun terminal sürümü + ölçülmüş sonuçlar (yedek) |
+| `LITERATUR.md` | 26 doğrulanmış kaynak ve sentez (rapor için) |
+| `gorseller/` | Gemini ile üretilmiş slayt görselleri |
+
+### Demo
 
 ```powershell
-python ders\demo.py
+python ders\gorsel_demo.py
 ```
 
-- `demo.py` — canlı karar döngüsü (gerçek özellik çıkarıcı + karar politikası; skor ve
-  güvenlik duvarı sentetik) ve ardından projede ölçülmüş genellenebilirlik sonuçları.
-- `LITERATUR.md` — doğrulanmış kaynaklarla literatür taraması.
-- Bütün sayıların kaynağı: `docs/KAN19_POLICY.md`, `docs/KAN18_BASELINE.md`,
-  `docs/METHODOLOGY.md`, `docs/KAN71_HOLDOUT_SCORE.md`,
-  `docs/CICIOT_BENIGN_GENERALIZATION.md`, `docs/KAN23_CICIOT_TRANSFER.md`,
-  `docs/KAN66_PI_BENIGN.md`, `docs/KAN67_CANDIDATE_MODEL.md`, `data/DATASET_AUDIT.md`.
+Tarayıcı açılır → **▶ Başlat**. Yaklaşık 40 saniye sürer: 4 IoT cihazı normal trafik gönderir;
+kamera önce tek bir sıçrama yapar (ŞÜPHELİ ama karantina yok — tek alarm yanlış alarm olabilir),
+sonra Mirai benzeri tarama başlar → 2 ardışık anormal pencere → KARANTİNA, kırmızı paketler ağ
+geçidinde durur → 300 sn sonra trafik kendiliğinden açılır. Python olmayan bir bilgisayarda
+`demo.html` dosyasına çift tıklamak da yeterlidir.
+
+Kararları projenin gerçek özellik çıkarıcısı (`core/features.py`) ve karar politikası
+(`gateway/policy.py`) verir; model skoru ve güvenlik duvarı demoda simüle edilir.
+
+### 5 dakikalık akış
+
+1. **Başlık (20 sn):** Bir veri setinde öğrenen model başka ağda çalışır mı?
+2. **Neden bu soru (40 sn):** Literatürde %99, sahada belirsiz.
+3. **Ne yaptım, neden (60 sn):** IoT-23 → 14 davranış özelliği → Random Forest → görülmemiş veride sınama.
+4. **Kendi verisinde (30 sn):** F1 0,97 · Precision 0,998 · Recall 0,945 · Accuracy %95.
+5. **Veri seti değişince (60 sn):** Görülmemiş Mirai %0 yakalama; başka veri setinde %22, Pi'de %75 yanlış alarm.
+6. **Literatür ve sonuç (40 sn):** Literatür de aynı yönde; tek skor sahada garanti değil.
+7. **Canlı demo (60 sn).**
 
 ---
 
-## Sunum akışı (hocanın 8 başlığına göre, ~15 dk)
+## Ayrıntılı içerik (rapor ve sorular için)
+### Hocanın 8 başlığına göre ayrıntılar
 
 ### 1. Başlık
 IoT Botnet Tespitinde Makine Öğrenmesi Modellerinin Veri Setleri Arası Genellenebilirliği
